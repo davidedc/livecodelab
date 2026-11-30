@@ -76,6 +76,8 @@ class CodePreprocessor
     "smaller"
     # Color and drawing styles
     "fill"
+    "image"
+    "video"
     "stroke"
     "noFill"
     "noStroke"
@@ -1099,7 +1101,7 @@ class CodePreprocessor
     while code != previousCodeTransformations
       previousCodeTransformations = code
 
-      rx = RegExp("(^|[^\\w\\d\\r\\n])("+@primitivesAndMatrixRegex+bracketsVariables+")(?![\\w\\d\\(])([^\\r\\n;'♠→]*?)("+primitivesAndMatrixAndDiamondRegex+")([^\\w\\d\\r\\n]*)",'gm')
+      rx = RegExp("(^|[^\\w\\d\\r\\n])("+@primitivesAndMatrixRegex+bracketsVariables+")(?![\\w\\d\\(])((?:'STRINGS_TABLE>\\d+<STRINGS_TABLE'|[^\\r\\n;'♠→])*?)("+primitivesAndMatrixAndDiamondRegex+")([^\\w\\d\\r\\n]*)",'gm')
       replacement = '$1$2ing❤QUALIFIER$3$4$5'
       code = code.replace(rx,replacement)
 

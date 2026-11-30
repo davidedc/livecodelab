@@ -121,6 +121,7 @@
 ##   20 times rotate box
 
 _ = require 'underscore'
+MediaTextures = require './media-textures'
 
 class GraphicsCommands
 
@@ -174,6 +175,8 @@ class GraphicsCommands
     @liveCodeLabCoreInstance
   ) ->
 
+    @mediaTextures = new MediaTextures(@liveCodeLabCoreInstance.eventRouter)
+    @currentTexture = null
     numberOfPrimitives = 0
     @primitiveTypes.ambientLight = numberOfPrimitives++
     @primitiveTypes.line = numberOfPrimitives++
@@ -277,6 +280,7 @@ class GraphicsCommands
     @fillStack.push currentFillColor
     @fillStack.push currentFillAlpha
     @fillStack.push doFill
+    @fillStack.push @currentTexture
 
 
   pushStroke: (
@@ -292,6 +296,7 @@ class GraphicsCommands
 
   popFill: ->
     if @fillStack.length
+      @currentTexture = @fillStack.pop()
       @doFill = @fillStack.pop()
       @currentFillAlpha = @fillStack.pop()
       @currentFillColor = @fillStack.pop()
@@ -317,6 +322,8 @@ class GraphicsCommands
     scope.addInlinable('ball',       (a,b,c,d) => @ball(a,b,c,d))
     scope.addFunction('ballDetail',  (a) => @ballDetail(a))
     scope.addInlinable('fill',       (a,b,c,d,e) => @fill(a,b,c,d,e))
+    scope.addInlinable('image',      (url, f) => @media('image', url, f))
+    scope.addInlinable('video',      (url, f) => @media('video', url, f))
     scope.addInlinable('noFill',     (a) => @noFill(a))
     scope.addInlinable('stroke',     (a,b,c,d,e) => @stroke(a,b,c,d,e))
     scope.addInlinable('noStroke',   (a) => @noStroke(a))
@@ -331,6 +338,9 @@ class GraphicsCommands
     objectIsNew = false
     pooledObjectWithMaterials = undefined
     theAngle = undefined
+    texture = if not strokeTime and not @suppressTexture and \
+      @currentTexture?.state is 'ready' \
+      then @currentTexture.texture else null
 
     # the primitiveID is used to index three arrays:
     #   array of caches (pools) of objects
@@ -419,9 +429,9 @@ class GraphicsCommands
         @currentStrokeSize
       pooledObjectWithMaterials.threejsObject3D.material =
         pooledObjectWithMaterials.lineMaterial
-    else if objectIsNew or (
+    else if objectIsNew or (not texture and (
       colorToBeUsed is @angleColor or applyDefaultNormalColor
-    )
+    ))
 
       # the first time we render a an object we need to
       # render it with the material that takes the
@@ -440,7 +450,8 @@ class GraphicsCommands
         pooledObjectWithMaterials.basicMaterial =
           new THREE.MeshBasicMaterial()
         pooledObjectWithMaterials.basicMaterial.shading = THREE.FlatShading;
-      pooledObjectWithMaterials.basicMaterial.color.setHex colorToBeUsed
+      pooledObjectWithMaterials.basicMaterial.color.setHex \
+        if texture then 0xffffff else colorToBeUsed
       pooledObjectWithMaterials.threejsObject3D.material =
         pooledObjectWithMaterials.basicMaterial
     else
@@ -451,9 +462,17 @@ class GraphicsCommands
           new THREE.MeshLambertMaterial()
         pooledObjectWithMaterials.lambertMaterial.shading =
           THREE.FlatShading;
-      pooledObjectWithMaterials.lambertMaterial.color.setHex colorToBeUsed
+      pooledObjectWithMaterials.lambertMaterial.color.setHex \
+        if texture then 0xffffff else colorToBeUsed
       pooledObjectWithMaterials.threejsObject3D.material =
         pooledObjectWithMaterials.lambertMaterial
+
+    material = pooledObjectWithMaterials.threejsObject3D.material
+    if material is pooledObjectWithMaterials.basicMaterial or
+        material is pooledObjectWithMaterials.lambertMaterial
+      if Boolean(material.map) isnt Boolean(texture)
+        material.needsUpdate = true
+      material.map = texture
 
     # not all of these properties apply in all cases (for example sidedness
     # doesn't apply to lines), but setting these properties in those cases
@@ -462,8 +481,8 @@ class GraphicsCommands
     pooledObjectWithMaterials.threejsObject3D.material.side =
       primitiveProperties.sidedness
     pooledObjectWithMaterials.threejsObject3D.material.opacity = alphaToBeUsed
-    if alphaToBeUsed < 1
-      pooledObjectWithMaterials.threejsObject3D.material.transparent = true
+    pooledObjectWithMaterials.threejsObject3D.material.transparent =
+      alphaToBeUsed < 1 or Boolean(texture)
     pooledObjectWithMaterials.threejsObject3D.material.wireframe = strokeTime
     # TODO stroke size doesn't work on most GPUs
     # should eliminate and have something like wireframe on/off instead?
@@ -631,6 +650,7 @@ class GraphicsCommands
       # should eliminate and have something like wireframe on/off instead?
       (@currentStrokeSize is 0 or not @doStroke or
         (@currentStrokeSize <= 1 and
+         (@suppressTexture or @currentTexture?.state isnt 'ready') and
          not @defaultNormalFill and
          not @defaultNormalStroke and
          @currentStrokeColor is @currentFillColor and
@@ -673,6 +693,7 @@ class GraphicsCommands
 
   reset: ->
 
+    @mediaTextures.beginFrame()
     @resetFillStack()
     @resetStrokeStack()
 
@@ -714,13 +735,23 @@ class GraphicsCommands
       # TODO stroke size doesn't work on most GPUs
       # should eliminate and have something like wireframe on/off instead?
       rememberPreviousStrokeSize = @currentStrokeSize
+      wasSuppressingTexture = @suppressTexture
+      @suppressTexture = true
       @currentStrokeSize = 2  if @currentStrokeSize < 2
       a = 1 if not a?
-      @rect 0, a, 0, d
-      @doFill = rememberIfThereWasAFill
-      # TODO stroke size doesn't work on most GPUs
-      # should eliminate and have something like wireframe on/off instead?
-      @currentStrokeSize = rememberPreviousStrokeSize
+      try
+        if _.isFunction d
+          @rect 0, a, 0, =>
+            @suppressTexture = wasSuppressingTexture
+            d()
+        else
+          @rect 0, a, 0, d
+      finally
+        @doFill = rememberIfThereWasAFill
+        @suppressTexture = wasSuppressingTexture
+        # TODO stroke size doesn't work on most GPUs
+        # should eliminate and have something like wireframe on/off instead?
+        @currentStrokeSize = rememberPreviousStrokeSize
       return
 
     # primitive-specific initialisations:
@@ -794,6 +825,15 @@ class GraphicsCommands
 
 
   # Modified from Processing.js
+  media: (type, url, appendedFunction) ->
+    previousTexture = @currentTexture
+    @currentTexture = @mediaTextures.select(type, url)
+    if _.isFunction appendedFunction
+      try
+        appendedFunction()
+      finally
+        @currentTexture = previousTexture
+
   fill: (r, g, b, a, f) ->
 
     if typeof r isnt "number"
@@ -827,6 +867,7 @@ class GraphicsCommands
     if appendedFunction?
       @pushFill @defaultNormalFill,@currentFillColor,@currentFillAlpha,@doFill
 
+    @currentTexture = null
     # Three.js needs two integers to define an RGBA:
     #       the rgb as a 24 bit integer
     # and the alpha (from zero to one).

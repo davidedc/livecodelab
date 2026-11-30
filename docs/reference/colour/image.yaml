@@ -1,0 +1,21 @@
+---
+name: image
+category: colour
+attributes:
+  type: function
+  inlinable: true
+  block-scope: true
+description: |
+  Map a direct image URL onto filled meshes using their existing UV coordinates.
+  The texture lasts for the current frame or block; fill clears it. Set fill
+  alpha before image to control opacity. The host must allow cross-origin
+  access for WebGL, and HTTPS pages cannot load insecure HTTP media.
+arguments:
+  - name: url
+    type: String
+    optional: false
+examples:
+  - name: image on a box
+    code: |
+      image "https://example.com/image.png"
+      box

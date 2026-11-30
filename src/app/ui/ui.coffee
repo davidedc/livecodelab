@@ -61,6 +61,9 @@ class Ui
       (e) => @checkErrorAndReport(e)
     )
     eventRouter.addListener("clear-error", => @clearError() )
+    eventRouter.addListener("media-texture-error", (message) ->
+      $("#mediaErrorMessageDisplay").css("color", "red").text(message)
+    )
     eventRouter.addListener("autocoder-button-pressed", (state) ->
       if state is true
         $("#autocodeIndicator span").html("Autocode: on").css(
