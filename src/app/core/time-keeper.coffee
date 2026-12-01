@@ -8,7 +8,7 @@ EventEmitter = require '../core/event-emitter'
 
 class TimeKeeper extends EventEmitter
 
-  constructor: (@syncClient, @_audioApi) ->
+  constructor: (@syncClient) ->
     super()                       # call EventEmitter constructor
 
     now = @getCurrentTime()
@@ -40,10 +40,18 @@ class TimeKeeper extends EventEmitter
     scope.addVariable('time',  @time)
 
   ###
-  From now on, call @getCurrentTime instead of @_audioApi.getTime()
+  Milliseconds on a wall clock. This must NOT be the Web Audio clock:
+  browsers keep an AudioContext suspended (currentTime frozen at 0)
+  until the user interacts in a way they accept, which used to freeze
+  every time/beat/pulse/wave-driven program.
+  It is epoch-based so it can be compared with the Date-based beat
+  timestamps of the Pulse sync client.
   ###
   getCurrentTime: () =>
-    currentTime = @_audioApi.getTime()
+    if performance?.timeOrigin?
+      currentTime = performance.timeOrigin + performance.now()
+    else
+      currentTime = Date.now()
     if @bpmShift
       currentTime += @bpmShift
     return currentTime

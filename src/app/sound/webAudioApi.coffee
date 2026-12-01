@@ -9,9 +9,19 @@ class WebAudioApi
     @context = new AudioContext()
     @soundout = @context.destination
     @samples = {}
+    @resumeOnUserGestures()
 
-  getTime: () =>
-    @context.currentTime * 1000
+  ###
+  Autoplay policies start the AudioContext "suspended", and Safari can
+  later move it to "interrupted". It can only be resumed from inside a
+  user-gesture handler, so try on every gesture while it is not running.
+  ###
+  resumeOnUserGestures: ->
+    resume = =>
+      if @context.state isnt 'running' and @context.resume?
+        @context.resume()?.catch?(-> )
+    for eventName in ['pointerdown', 'mousedown', 'touchend', 'keydown']
+      document.addEventListener(eventName, resume, true)
 
   loadSample: (name, path) =>
     url = path
@@ -29,6 +39,10 @@ class WebAudioApi
     request.send()
 
   play: (name) =>
+    # Sounds started on a suspended context would pile up and all go
+    # off at once when it resumes, so skip them instead.
+    if @context.state? and @context.state isnt 'running'
+      return
     if (@samples[name])
       #console.log('play: ', name)
       buffer = @samples[name]

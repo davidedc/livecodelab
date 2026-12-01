@@ -99,7 +99,7 @@ class LiveCodeLabCore
     # fields/methods. So, threeJsSystem provides some abstraction without
     # attempting to be a complete abstraction layer.
 
-    @timeKeeper = new TimeKeeper(@syncClient, @audioAPI)
+    @timeKeeper = new TimeKeeper(@syncClient)
 
     @globalscope = new GlobalScope(true)
 
