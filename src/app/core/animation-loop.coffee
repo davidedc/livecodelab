@@ -157,6 +157,7 @@ class AnimationLoop
 
     @blendControls.animationStyleUpdateIfChanged()
     @backgroundPainter.simpleGradientUpdateIfChanged()
+    @graphicsCommands.mediaTextures.finishFrame()
     @threeJsSystem.render @graphicsCommands
 
   cleanStateBeforeRunningDrawAndRendering: ->

@@ -202,6 +202,7 @@ class LiveCodeLabCore
         @eventRouter.emit("compile-time-error-thrown", output.error)
       when 'parsed'
         @eventRouter.emit("clear-error")
+        @graphicsCommands.mediaTextures.retryFailed()
         @programRunner.setProgram(output.program, newCode)
       when 'empty'
         # we do a couple of special resets when
@@ -209,6 +210,7 @@ class LiveCodeLabCore
         @animationLoop.sleeping = true
         @timeKeeper.resetTime()
         @graphicsCommands.resetTheSpinThingy = true
+        @graphicsCommands.mediaTextures.clear()
         @eventRouter.emit("clear-error")
         @programRunner.reset()
         @eventRouter.emit("livecodelab-sleeping")

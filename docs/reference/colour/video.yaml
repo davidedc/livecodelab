@@ -1,0 +1,21 @@
+---
+name: video
+category: colour
+attributes:
+  type: function
+  inlinable: true
+  block-scope: true
+description: |
+  Map a direct video URL onto filled meshes using their existing UV coordinates.
+  Video plays muted, looping and inline. The texture lasts for the current frame
+  or block; fill clears it. The host must allow cross-origin access for WebGL,
+  and browser format, autoplay and mixed-content restrictions apply.
+arguments:
+  - name: url
+    type: String
+    optional: false
+examples:
+  - name: video on a rectangle
+    code: |
+      video "https://example.com/video.mp4"
+      rect
